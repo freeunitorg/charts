@@ -1,0 +1,60 @@
+name: "Release charts (OCI)"
+
+# On every push to main that touches a chart, publish each chart whose
+# version is not in the registry yet to oci://ghcr.io/<owner>/charts and tag
+# the commit "<chart>-<version>". A chart is released by bumping its version
+# in Chart.yaml; nothing else publishes.
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'charts/**'
+      - '.github/workflows/release.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  packages: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Log in to ghcr.io
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" |
+              helm registry login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+      - name: Package and push the charts that are new
+        env:
+          REPO: ${{ github.repository_owner }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          dest="oci://ghcr.io/$(echo "$REPO" | tr A-Z a-z)/charts"
+          mkdir -p dist
+          for dir in charts/*/; do
+              name=$(basename "$dir")
+              version=$(helm show chart "$dir" | sed -n 's/^version: //p')
+              if helm show chart "$dest/$name" --version "$version" >/dev/null 2>&1; then
+                  echo "$name $version is already published"
+                  continue
+              fi
+              helm lint --strict "$dir"
+              helm package "$dir" -d dist
+              helm push "dist/$name-$version.tgz" "$dest"
+              git tag "$name-$version"
+              git push origin "$name-$version"
+              gh release create "$name-$version" "dist/$name-$version.tgz" \
+                  --title "$name $version" \
+                  --notes "Install: \`helm install $name $dest/$name --version $version\`"
+          done
