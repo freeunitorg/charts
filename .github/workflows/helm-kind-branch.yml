@@ -1,0 +1,82 @@
+name: "Helm chart (kind, FreeUnit branch image)"
+
+# Builds the minimal image from a FreeUnit branch (default: the trial branch
+# that carries --pid none, --control none and --config), loads it into kind
+# and runs ci/kind-test.sh against the file/none modes.  The image stays in
+# the runner: nothing is pushed and no tag is created.
+
+on:
+  # Runs on the PR that adds it, so the trial needs no merge to main.
+  pull_request:
+    paths:
+      - '.github/workflows/helm-kind-branch.yml'
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "FreeUnit branch or tag to build the image from"
+        default: claude/project-thread-omoc4s
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  kind:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build the minimal image from the FreeUnit ref
+        env:
+          REF: ${{ inputs.ref || 'claude/project-thread-omoc4s' }}
+        run: |
+          git clone --depth 1 -b "$REF" https://github.com/freeunitorg/freeunit /tmp/freeunit
+          cd /tmp/freeunit/pkg/docker
+          # Dockerfile.minimal clones UNIT_VERSION from GitHub: a branch works.
+          docker build -f Dockerfile.minimal \
+              --build-arg UNIT_VERSION="$REF" \
+              -t ghcr.io/freeunitorg/freeunit:branch-minimal .
+
+      - name: Create the cluster and load the image
+        run: |
+          kind create cluster --name freeunit --wait 120s
+          kind load docker-image ghcr.io/freeunitorg/freeunit:branch-minimal --name freeunit
+
+      - name: Render check
+        working-directory: charts/freeunit
+        run: |
+          helm template t . --set image.tag=branch-minimal \
+              --set unitd.configMode=file --set unitd.pid=none \
+              --set unitd.control=none > /dev/null
+
+      - name: Defaults on the branch image
+        working-directory: charts/freeunit
+        run: ci/kind-test.sh fu-def '' --set image.tag=branch-minimal
+
+      - name: pid none
+        working-directory: charts/freeunit
+        run: ci/kind-test.sh fu-pid '' --set image.tag=branch-minimal --set unitd.pid=none
+
+      - name: control none
+        working-directory: charts/freeunit
+        run: ci/kind-test.sh fu-ctl '' --set image.tag=branch-minimal --set unitd.control=none
+
+      - name: config file, pid none, control none
+        working-directory: charts/freeunit
+        run: |
+          ci/kind-test.sh fu-file '' --set image.tag=branch-minimal \
+              --set unitd.configMode=file --set unitd.pid=none --set unitd.control=none
+
+      - name: config file with the control socket
+        working-directory: charts/freeunit
+        run: ci/kind-test.sh fu-fileapi '' --set image.tag=branch-minimal --set unitd.configMode=file
+
+      - name: State of the cluster
+        if: failure()
+        run: |
+          kubectl get all -o wide
+          kubectl describe pods
+          for p in $(kubectl get pods -o name); do
+              echo "== $p"; kubectl logs "$p" --all-containers || :
+          done
