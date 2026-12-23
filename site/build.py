@@ -28,6 +28,8 @@ nav a {{ margin-right: 1rem; }}
 def render(src, dst, title, prefix, nav):
     html = markdown.markdown(src.read_text(), extensions=["fenced_code", "tables"])
     html = html.replace('href="charts/freeunit"', 'href="freeunit/index.html"')
+    html = html.replace('href="LICENSE"',
+                        'href="https://github.com/freeunitorg/charts/blob/main/LICENSE"')
     dst.parent.mkdir(parents=True, exist_ok=True)
     dst.write_text(PAGE.format(title=title, body=html, prefix=prefix, nav=nav))
 

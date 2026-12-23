@@ -24,6 +24,8 @@ concurrency:
 
 jobs:
   release:
+    # A dispatch on another branch must not publish that branch.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -42,19 +44,30 @@ jobs:
           set -eu
           dest="oci://ghcr.io/$(echo "$REPO" | tr A-Z a-z)/charts"
           mkdir -p dist
+          git fetch --tags --quiet
           for dir in charts/*/; do
               name=$(basename "$dir")
               version=$(helm show chart "$dir" | sed -n 's/^version: //p')
-              if helm show chart "$dest/$name" --version "$version" >/dev/null 2>&1; then
-                  echo "$name $version is already published"
-                  continue
-              fi
+              tag="$name-$version"
               helm lint --strict "$dir"
               helm package "$dir" -d dist
-              helm push "dist/$name-$version.tgz" "$dest"
-              git tag "$name-$version"
-              git push origin "$name-$version"
-              gh release create "$name-$version" "dist/$name-$version.tgz" \
-                  --title "$name $version" \
-                  --notes "Install: \`helm install $name $dest/$name --version $version\`"
+
+              # Each step is skipped when it is already done, so a failed run
+              # can be repeated.  Only "not found" counts as not published.
+              if helm show chart "$dest/$name" --version "$version" >/dev/null 2>err.txt; then
+                  echo "$tag is already in the registry"
+              elif grep -qiE 'not found|404|MANIFEST_UNKNOWN|NAME_UNKNOWN' err.txt; then
+                  helm push "dist/$tag.tgz" "$dest"
+              else
+                  cat err.txt; exit 1
+              fi
+              if ! git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
+                  git tag "$tag"
+                  git push origin "$tag"
+              fi
+              if ! gh release view "$tag" >/dev/null 2>&1; then
+                  gh release create "$tag" "dist/$tag.tgz" \
+                      --title "$name $version" \
+                      --notes "Install: \`helm install $name $dest/$name --version $version\`"
+              fi
           done

@@ -36,7 +36,7 @@ jobs:
       - name: Build the site
         run: |
           python3 -m venv /tmp/venv
-          /tmp/venv/bin/pip install --quiet markdown
+          /tmp/venv/bin/pip install --quiet 'markdown==3.7'
           /tmp/venv/bin/python site/build.py _site
       - uses: actions/upload-pages-artifact@v3
         with:

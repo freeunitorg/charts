@@ -3,7 +3,7 @@
 A small chart that runs FreeUnit the way `pkg/docker/README.md` ("Read-only
 root file system") says it can run: the configuration is part of the
 stored state, the root file system is read-only and `unitd` is not root.
-It is a reference to copy from, not a published chart yet (freeunit-exp#171).
+It is a reference to copy from; it is published as `oci://ghcr.io/freeunitorg/charts/freeunit` (see the repository README).
 
 ```bash
 helm install web charts/freeunit
@@ -64,10 +64,10 @@ pass unchecked.
 
 | Value | `unitd` option | Pull request |
 |-------|----------------|--------------|
-| `unitd.configMode: file` | `--config /etc/unit/conf.json`; the state becomes an emptyDir | freeunit #1120, 1.37.4 |
+| `unitd.configMode: file` | `--config /etc/unit/conf.json`; the state becomes an emptyDir; no `certificates` or `scripts` (not loaded in this mode, the chart refuses them) | freeunit #1120, 1.37.4 |
 | `unitd.pid: none` | `--pid none` | freeunit #1120, 1.37.4 |
 | `unitd.control: none` | `--control none` | freeunit #1120, 1.37.4 |
-| `unitd.control: unix:@unit-control` | abstract control socket | freeunit #983, 1.38.0 |
+| `unitd.control: unix:@unit-control` | abstract control socket | freeunit #983, 1.37.4 |
 
 `hostUsers: false` runs the pod in a user namespace where the cluster supports it.
 Whether the `isolation` options of applications work there is not tested
