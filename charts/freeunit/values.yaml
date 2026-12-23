@@ -9,6 +9,9 @@ image:
   # application.
   tag: "1.37.3-minimal"
   pullPolicy: IfNotPresent
+  # Refuse unitd options that the tag does not have (see _helpers.tpl).  Set
+  # false when the image has its own version numbers.
+  checkTag: true
 
 imagePullSecrets: []
 nameOverride: ""
@@ -56,16 +59,16 @@ unitd:
   binary: unitd
   # Where the configuration comes from.
   #   state: ConfigMap mounted as /var/lib/unit/conf.json (works on 1.37).
-  #   file:  passed with --config (FreeUnit #994, not released yet).  The
+  #   file:  passed with --config (FreeUnit 1.37.4 and later).  The
   #          state directory is then an emptyDir.
   configMode: state
-  # Control socket.  "none" needs FreeUnit #993 (not released yet).  The
+  # Control socket.  "none" needs FreeUnit 1.37.4 or later.  The
   # default path lies on the /var/run emptyDir, so
   #   kubectl exec <pod> -- curl --unix-socket /var/run/control.unit.sock \
   #       http://localhost/config
-  # works.  "unix:@unit-control" (abstract) needs 1.38.0.
+  # works.  "unix:@unit-control" (abstract) needs 1.37.4 or later.
   control: unix:/var/run/control.unit.sock
-  # Pid file.  "none" needs FreeUnit #992 (not released yet).
+  # Pid file.  "none" needs FreeUnit 1.37.4 or later.
   pid: /var/run/unit.pid
   # Request bodies larger than body_buffer_size go here.
   tmpdir: /var/tmp

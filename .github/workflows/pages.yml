@@ -1,0 +1,45 @@
+name: "Documentation (GitHub Pages)"
+
+# Renders README.md and charts/*/README.md to a static site. Needs
+# Settings > Pages > Source: "GitHub Actions" (set once).
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'README.md'
+      - 'charts/**/README.md'
+      - 'charts/**/Chart.yaml'
+      - 'site/**'
+      - '.github/workflows/pages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build the site
+        run: |
+          python3 -m venv /tmp/venv
+          /tmp/venv/bin/pip install --quiet 'markdown==3.7'
+          /tmp/venv/bin/python site/build.py _site
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v4

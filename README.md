@@ -8,10 +8,13 @@ Chart versions are independent of the server version: each chart carries its own
 | [`charts/freeunit`](charts/freeunit) | Reference chart: configuration from a ConfigMap, read-only root file system, non-root user. Tested on kind in CI. |
 
 ```bash
+helm install web oci://ghcr.io/freeunitorg/charts/freeunit --version 0.1.0
+# or from a checkout:
 helm install web charts/freeunit
 ```
 
-Not published to a chart repository yet; install from a checkout.
+Charts are published as OCI artifacts to `ghcr.io/freeunitorg/charts` by `.github/workflows/release.yml`
+when a chart's `version` in `Chart.yaml` is new on `main`. Each release gets a `<chart>-<version>` tag and a GitHub release with the package.
 
 ## Contributing
 

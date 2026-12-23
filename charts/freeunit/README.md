@@ -3,7 +3,7 @@
 A small chart that runs FreeUnit the way `pkg/docker/README.md` ("Read-only
 root file system") says it can run: the configuration is part of the
 stored state, the root file system is read-only and `unitd` is not root.
-It is a reference to copy from, not a published chart yet (freeunit-exp#171).
+It is a reference to copy from; it is published as `oci://ghcr.io/freeunitorg/charts/freeunit` (see the repository README).
 
 ```bash
 helm install web charts/freeunit
@@ -55,18 +55,19 @@ skip names that start with `.`.
   #1014/#1015 (SIGQUIT); until then add a `preStop` sleep in `lifecycle` if
   in-flight requests matter.
 
-## Options for later releases
+## Options of 1.37.4 and later
 
-These values exist now so that the chart does not change shape when the
-options land.  On an image tag `1.37.x` or older the chart refuses to
-render them; other tags (`latest-*`, a build) pass unchecked.
+Three options need FreeUnit 1.37.4 or later (planned for 2026-12-29; until
+that image exists, use `1.37.3` and the defaults).  On an image tag older than
+`1.37.4` the chart refuses to render them; other tags (`latest-*`, a build)
+pass unchecked.
 
 | Value | `unitd` option | Pull request |
 |-------|----------------|--------------|
-| `unitd.configMode: file` | `--config /etc/unit/conf.json`; the state becomes an emptyDir | freeunit #994 |
-| `unitd.pid: none` | `--pid none` | freeunit #992 |
-| `unitd.control: none` | `--control none` | freeunit #993 |
-| `unitd.control: unix:@unit-control` | abstract control socket | freeunit #983, 1.38.0 |
+| `unitd.configMode: file` | `--config /etc/unit/conf.json`; the state becomes an emptyDir; no `certificates` or `scripts` (not loaded in this mode, the chart refuses them) | freeunit #1120, 1.37.4 |
+| `unitd.pid: none` | `--pid none` | freeunit #1120, 1.37.4 |
+| `unitd.control: none` | `--control none` | freeunit #1120, 1.37.4 |
+| `unitd.control: unix:@unit-control` | abstract control socket | freeunit #983, 1.37.4 |
 
 `hostUsers: false` runs the pod in a user namespace where the cluster supports it.
 Whether the `isolation` options of applications work there is not tested
@@ -75,7 +76,7 @@ yet (freeunit-exp#171).
 ## Test
 
 `.github/workflows/helm-kind.yml` lints the chart, checks that the options
-above fail on 1.37, then installs both value sets on a kind cluster and runs
+above fail on 1.37.3, then installs both value sets on a kind cluster and runs
 `ci/kind-test.sh`.  The script works on any disposable cluster:
 
 ```bash

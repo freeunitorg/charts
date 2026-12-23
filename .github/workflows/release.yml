@@ -1,0 +1,73 @@
+name: "Release charts (OCI)"
+
+# On every push to main that touches a chart, publish each chart whose
+# version is not in the registry yet to oci://ghcr.io/<owner>/charts and tag
+# the commit "<chart>-<version>". A chart is released by bumping its version
+# in Chart.yaml; nothing else publishes.
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'charts/**'
+      - '.github/workflows/release.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  packages: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    # A dispatch on another branch must not publish that branch.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Log in to ghcr.io
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" |
+              helm registry login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+      - name: Package and push the charts that are new
+        env:
+          REPO: ${{ github.repository_owner }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          dest="oci://ghcr.io/$(echo "$REPO" | tr A-Z a-z)/charts"
+          mkdir -p dist
+          git fetch --tags --quiet
+          for dir in charts/*/; do
+              name=$(basename "$dir")
+              version=$(helm show chart "$dir" | sed -n 's/^version: //p')
+              tag="$name-$version"
+              helm lint --strict "$dir"
+              helm package "$dir" -d dist
+
+              # Each step is skipped when it is already done, so a failed run
+              # can be repeated.  Only "not found" counts as not published.
+              if helm show chart "$dest/$name" --version "$version" >/dev/null 2>err.txt; then
+                  echo "$tag is already in the registry"
+              elif grep -qiE 'not found|404|MANIFEST_UNKNOWN|NAME_UNKNOWN' err.txt; then
+                  helm push "dist/$tag.tgz" "$dest"
+              else
+                  cat err.txt; exit 1
+              fi
+              if ! git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
+                  git tag "$tag"
+                  git push origin "$tag"
+              fi
+              if ! gh release view "$tag" >/dev/null 2>&1; then
+                  gh release create "$tag" "dist/$tag.tgz" \
+                      --title "$name $version" \
+                      --notes "Install: \`helm install $name $dest/$name --version $version\`"
+              fi
+          done

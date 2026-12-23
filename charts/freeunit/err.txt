@@ -1,0 +1,3 @@
+Error: execution error at (freeunit/templates/deployment.yaml:1:4): unitd.configMode=file loads neither certificates nor njs scripts (FreeUnit --config); use configMode=state for them
+
+Use --debug flag to render out invalid YAML

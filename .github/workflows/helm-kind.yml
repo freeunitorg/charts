@@ -46,18 +46,29 @@ jobs:
           helm lint --strict .
           helm lint --strict . -f ci/python-values.yaml
 
-      - name: Options that 1.37 does not have fail at render time
+      - name: Options that 1.37.3 does not have fail at render time
         run: |
           for opt in unitd.configMode=file unitd.pid=none \
                      unitd.control=none unitd.control=unix:@unit-control; do
               if helm template t . --set "$opt" >/dev/null 2>err.txt; then
-                  echo "$opt rendered on a 1.37 tag"; exit 1
+                  echo "$opt rendered on a 1.37.3 tag"; exit 1
               fi
               grep -q 'does not have it' err.txt || { cat err.txt; exit 1; }
           done
-          helm template t . --set image.tag=1.39.0-minimal \
+          # 1.37.4 has all four; so does an image with its own version scheme.
+          helm template t . --set image.tag=1.37.4-minimal \
               --set unitd.configMode=file --set unitd.pid=none \
               --set unitd.control=none > /dev/null
+          helm template t . --set image.tag=1.37.4-minimal \
+              --set unitd.control=unix:@unit-control > /dev/null
+          helm template t . --set image.tag=1.4.0 --set image.checkTag=false \
+              --set unitd.pid=none > /dev/null
+          # --config does not load certificates or njs scripts.
+          if helm template t . --set image.tag=1.37.4-minimal \
+                 --set unitd.configMode=file \
+                 --set 'certificates[0].name=c' >/dev/null 2>err.txt; then
+              echo "file mode rendered with certificates"; exit 1
+          fi
 
       - name: Create the cluster
         run: kind create cluster --name freeunit --wait 120s

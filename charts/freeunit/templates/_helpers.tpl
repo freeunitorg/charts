@@ -32,25 +32,31 @@ app.kubernetes.io/managed-by: {{ .Release.Service }}
 {{- end }}
 
 {{/*
-The unitd options that no release has yet.  A release tag that starts with
-1.37 or older cannot take them; fail at render time rather than in a
-CrashLoopBackOff.  "latest-*" and other tags pass: the chart cannot tell.
+The unitd options that only FreeUnit 1.37.4 and later have (--pid none,
+--control none, --config FILE, the abstract control socket).  A release tag
+older than 1.37.4 cannot take them; fail at render time rather than in a
+CrashLoopBackOff.  "latest-*" and other tags pass: the chart cannot tell.  The
+tag may carry a suffix, "1.37.3-minimal".  The check is for the FreeUnit
+images: set image.checkTag=false for an image with its own version scheme.
 */}}
 {{- define "freeunit.checkFeatures" -}}
 {{- $tag := default .Chart.AppVersion .Values.image.tag }}
-{{- if regexMatch "^1\\.([0-9]|[12][0-9]|3[0-7])\\." $tag }}
+{{- if and .Values.image.checkTag (regexMatch "^1\\.([0-9]|[12][0-9]|3[0-6])\\.|^1\\.37\\.[0-3]([^0-9]|$)" $tag) }}
 {{- if eq .Values.unitd.configMode "file" }}
-{{- fail (printf "unitd.configMode=file needs --config (FreeUnit #994); image tag %s does not have it" $tag) }}
+{{- fail (printf "unitd.configMode=file needs --config (FreeUnit 1.37.4); image tag %s does not have it" $tag) }}
 {{- end }}
 {{- if eq .Values.unitd.pid "none" }}
-{{- fail (printf "unitd.pid=none needs FreeUnit #992; image tag %s does not have it" $tag) }}
+{{- fail (printf "unitd.pid=none needs FreeUnit 1.37.4; image tag %s does not have it" $tag) }}
 {{- end }}
 {{- if eq .Values.unitd.control "none" }}
-{{- fail (printf "unitd.control=none needs FreeUnit #993; image tag %s does not have it" $tag) }}
+{{- fail (printf "unitd.control=none needs FreeUnit 1.37.4; image tag %s does not have it" $tag) }}
 {{- end }}
 {{- if hasPrefix "unix:@" .Values.unitd.control }}
-{{- fail (printf "an abstract control socket needs FreeUnit 1.38.0; image tag %s does not have it" $tag) }}
+{{- fail (printf "an abstract control socket needs FreeUnit 1.37.4; image tag %s does not have it" $tag) }}
 {{- end }}
+{{- end }}
+{{- if and (eq .Values.unitd.configMode "file") (or .Values.certificates .Values.scripts) }}
+{{- fail "unitd.configMode=file loads neither certificates nor njs scripts (FreeUnit --config); use configMode=state for them" }}
 {{- end }}
 {{- if not (has .Values.unitd.configMode (list "state" "file")) }}
 {{- fail (printf "unitd.configMode must be state or file, not %s" .Values.unitd.configMode) }}
