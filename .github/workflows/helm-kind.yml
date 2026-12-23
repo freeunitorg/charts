@@ -46,18 +46,27 @@ jobs:
           helm lint --strict .
           helm lint --strict . -f ci/python-values.yaml
 
-      - name: Options that 1.37 does not have fail at render time
+      - name: Options that 1.37.3 does not have fail at render time
         run: |
           for opt in unitd.configMode=file unitd.pid=none \
                      unitd.control=none unitd.control=unix:@unit-control; do
               if helm template t . --set "$opt" >/dev/null 2>err.txt; then
-                  echo "$opt rendered on a 1.37 tag"; exit 1
+                  echo "$opt rendered on a 1.37.3 tag"; exit 1
               fi
               grep -q 'does not have it' err.txt || { cat err.txt; exit 1; }
           done
-          helm template t . --set image.tag=1.39.0-minimal \
+          # 1.37.4 has the three options, not the abstract control socket.
+          helm template t . --set image.tag=1.37.4-minimal \
               --set unitd.configMode=file --set unitd.pid=none \
               --set unitd.control=none > /dev/null
+          if helm template t . --set image.tag=1.37.4-minimal \
+                 --set unitd.control=unix:@unit-control >/dev/null 2>err.txt; then
+              echo "abstract socket rendered on 1.37.4"; exit 1
+          fi
+          grep -q 'does not have it' err.txt
+          helm template t . --set image.tag=1.39.0-minimal \
+              --set unitd.configMode=file --set unitd.pid=none \
+              --set unitd.control=unix:@unit-control > /dev/null
 
       - name: Create the cluster
         run: kind create cluster --name freeunit --wait 120s
